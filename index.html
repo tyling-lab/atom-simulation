@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>2D Atomic Model & Symbol Interactive Tool</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', 'Microsoft JhengHei', 'PingFang HK', 'Noto Sans TC', sans-serif; }
+    body {
+      margin: 0; padding: 20px; background-color: #f0f4f8; color: #333;
+      display: flex; flex-direction: column; align-items: center;
+      position: relative; min-height: 100vh;
+    }
+
+    /* 頂部設定按鈕與面板 */
+    .settings-container {
+      position: absolute; top: 18px; right: 22px; z-index: 100;
+    }
+    .settings-btn {
+      background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 50%;
+      width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 1.3rem; box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      transition: all 0.2s ease;
+    }
+    .settings-btn:hover { background: #f8fafc; border-color: #94a3b8; transform: rotate(20deg); }
+    
+    .settings-panel {
+      position: absolute; top: 50px; right: 0; width: 260px;
+      background: #ffffff; border-radius: 12px; padding: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.12); border: 1px solid #e2e8f0;
+      display: none; flex-direction: column; gap: 12px;
+    }
+    .settings-panel.open { display: flex; }
+    .settings-header {
+      font-weight: 700; font-size: 0.95rem; color: #1e293b;
+      border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 2px;
+    }
+    .setting-item {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.88rem; color: #334155;
+    }
+    .setting-item label { cursor: pointer; user-select: none; }
+    .switch-checkbox { width: 17px; height: 17px; cursor: pointer; }
+    .lang-select {
+      padding: 5px 10px; border-radius: 6px; border: 1px solid #cbd5e1;
+      font-size: 0.88rem; font-weight: 600; color: #1e293b; cursor: pointer;
+    }
+
+    /* 標題區域 */
+    #headerSection {
+      text-align: center; margin-bottom: 16px; transition: all 0.2s;
+    }
+    h1 { margin-top: 0; margin-bottom: 6px; color: #1e293b; font-size: 1.65rem; }
+    .subtitle { margin-top: 0; margin-bottom: 0; color: #64748b; font-size: 0.95rem; }
+
+    /* 模式切換按鈕列 */
+    .mode-tabs {
+      display: flex; gap: 10px; margin-bottom: 20px; background: #e2e8f0;
+      padding: 6px; border-radius: 10px;
+    }
+    .tab-btn {
+      padding: 10px 22px; border: none; border-radius: 8px; cursor: pointer;
+      font-weight: 700; font-size: 0.95rem; color: #475569; background: transparent;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: #2563eb; color: #fff; box-shadow: 0 2px 8px rgba(37,99,235,0.3);
+    }
+
+    .container {
+      display: flex; flex-wrap: wrap; gap: 24px; max-width: 1080px; width: 100%;
+      background: #fff; padding: 24px; border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+
+    /* 左側面板：完整原子符號輸入 */
+    .left-panel {
+      flex: 1; min-width: 320px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; border-right: 2px solid #e2e8f0;
+      padding-right: 20px;
+    }
+    @media (max-width: 780px) {
+      .left-panel { border-right: none; border-bottom: 2px solid #e2e8f0; padding-right: 0; padding-bottom: 20px; }
+    }
+
+    .notation-box {
+      display: flex; align-items: center; gap: 12px;
+      background: #f8fafc; padding: 25px 35px; border-radius: 12px;
+      border: 2px dashed #cbd5e1; margin: 12px 0;
+    }
+    .az-column {
+      display: flex; flex-direction: column; justify-content: space-between;
+      height: 115px;
+    }
+    .input-wrapper {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .input-label {
+      font-size: 0.82rem; color: #64748b; font-weight: 600; width: 68px; text-align: right;
+    }
+    .az-input {
+      width: 72px; height: 48px; font-size: 1.4rem; text-align: center;
+      border: 2px solid #94a3b8; border-radius: 8px; font-weight: bold;
+    }
+    .symbol-input {
+      width: 108px; height: 115px; font-size: 3.2rem; text-align: center;
+      border: 2px solid #3b82f6; border-radius: 10px; font-weight: bold;
+      color: #1e3a8a;
+    }
+    input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.2); }
+
+    .labels-guide {
+      font-size: 0.88rem; color: #475569; text-align: center; line-height: 1.6; margin-bottom: 8px;
+    }
+
+    /* 提示與挑戰卡片 */
+    .info-box {
+      width: 100%; background: #f0fdf4; border: 1px solid #bbf7d0;
+      padding: 14px; border-radius: 8px; text-align: center; margin-top: 10px;
+      color: #166534; font-size: 0.9rem; line-height: 1.5;
+    }
+    .element-badge {
+      font-size: 1.05rem; font-weight: bold; color: #15803d; margin-bottom: 6px;
+    }
+    .challenge-box {
+      width: 100%; background: #eff6ff; border: 1px solid #bfdbfe;
+      padding: 15px; border-radius: 8px; text-align: center; margin-top: 10px;
+      display: none;
+    }
+    .challenge-title { font-weight: bold; color: #1d4ed8; margin-bottom: 8px; font-size: 1.05rem; }
+    .btn-group { display: flex; gap: 10px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+    button.action-btn {
+      padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem; transition: background 0.2s;
+    }
+    .btn-check { background: #2563eb; color: white; }
+    .btn-check:hover { background: #1d4ed8; }
+    .btn-next { background: #e2e8f0; color: #334155; }
+    .btn-next:hover { background: #cbd5e1; }
+    #feedback { margin-top: 10px; font-weight: bold; min-height: 22px; font-size: 0.92rem; }
+
+    /* 右側面板：2D 原子結構模型 */
+    .right-panel {
+      flex: 1.4; min-width: 340px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+    .canvas-container {
+      position: relative; cursor: pointer;
+    }
+    canvas {
+      background: #0f172a; border-radius: 50%;
+      box-shadow: inset 0 0 24px rgba(0,0,0,0.7);
+      max-width: 100%; height: auto;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .click-tip {
+      position: absolute; top: 12px; right: 12px;
+      background: rgba(15, 23, 42, 0.8); color: #38bdf8;
+      padding: 4px 10px; border-radius: 12px; font-size: 0.8rem;
+      font-weight: 600; pointer-events: none; border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .stats-bar {
+      display: flex; gap: 12px; margin-top: 14px; flex-wrap: wrap; justify-content: center;
+    }
+    .stat-pill {
+      display: flex; align-items: center; gap: 6px;
+      background: #f1f5f9; padding: 6px 14px; border-radius: 20px;
+      font-weight: 600; font-size: 0.92rem;
+    }
+    .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: white; font-weight: bold; }
+    .dot-p { background: #ef4444; }
+    .dot-n { background: #94a3b8; }
+    .dot-e { background: #38bdf8; }
+    .config-bar {
+      display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; justify-content: center;
+    }
+    .config-text { font-size: 0.95rem; color: #334155; font-weight: 600; }
+    .btn-layout {
+      padding: 5px 12px; font-size: 0.82rem; background: #3b82f6; border: 1px solid #2563eb;
+      border-radius: 6px; cursor: pointer; color: white; font-weight: 600;
+      transition: background 0.2s;
+    }
+    .btn-layout:hover { background: #1d4ed8; }
+    .btn-layout.active { background: #10b981; border-color: #059669; }
+  </style>
+</head>
+<body>
+
+  <!-- 右上角設定面板 -->
+  <div class="settings-container">
+    <button class="settings-btn" id="settingsToggleBtn" title="設定 / Settings" onclick="toggleSettings(event)">⚙️</button>
+    <div class="settings-panel" id="settingsPanel" onclick="event.stopPropagation()">
+      <div class="settings-header" id="txtSettingsHeader">⚙️ 介面與顯示設定</div>
+      
+      <div class="setting-item">
+        <label for="langSelect" id="txtLangLabel">語言 / Language</label>
+        <select id="langSelect" class="lang-select" onchange="changeLanguage(this.value)">
+          <option value="zh">繁體中文</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="chkHideTitle" id="txtHideTitle">隱藏標題</label>
+        <input type="checkbox" id="chkHideTitle" class="switch-checkbox" onchange="toggleTitle(this.checked)" />
+      </div>
+
+      <div class="setting-item">
+        <label for="chkHideGuide" id="txtHideGuide">隱藏提示與指引</label>
+        <input type="checkbox" id="chkHideGuide" class="switch-checkbox" onchange="toggleGuide(this.checked)" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 頂部標題區 -->
+  <div id="headerSection">
+    <h1 id="mainTitle">2D 完整原子符號與原子結構互動工具</h1>
+    <p class="subtitle" id="subTitle">可隨時切換「自由模擬模式」觀察粒子關係，或進入「挑戰遊戲模式」測試學習成果！</p>
+  </div>
+
+  <!-- 模式切換按鈕 -->
+  <div class="mode-tabs">
+    <button id="tabSim" class="tab-btn active" onclick="setMode('sim')">🔬 自由模擬模式</button>
+    <button id="tabGame" class="tab-btn" onclick="setMode('game')">🎮 挑戰遊戲模式</button>
+  </div>
+
+  <div class="container">
+    <!-- 左側：完整原子符號填空 -->
+    <div class="left-panel">
+      <div class="labels-guide" id="guideText">
+        左上角：<strong>質量數 (A)</strong> ＝ 質子數 ＋ 中子數<br/>
+        左下角：<strong>原子序 (Z)</strong> ＝ 質子數（電中性原子中亦等於電子數）
+      </div>
+
+      <div class="notation-box">
+        <div class="az-column">
+          <div class="input-wrapper">
+            <span class="input-label" id="lblMass">質量數</span>
+            <input type="number" id="massInput" class="az-input" placeholder="A" min="1" max="60" />
+          </div>
+          <div class="input-wrapper">
+            <span class="input-label" id="lblAtomic">原子序</span>
+            <input type="number" id="atomicInput" class="az-input" placeholder="Z" min="1" max="20" />
+          </div>
+        </div>
+        <input type="text" id="symbolInput" class="symbol-input" placeholder="X" maxlength="2" />
+      </div>
+
+      <!-- 自由模擬模式提示框 -->
+      <div id="simBox" class="info-box">
+        <div class="element-badge" id="simElementName">請輸入「化學符號」或「原子序」開始模擬</div>
+        <div id="simDescText">
+          💡 <strong>模擬與互動：</strong><br/>
+          1. 輸入<strong>化學符號</strong>或<strong>原子序 (Z)</strong> 與<strong>質量數 (A)</strong><br/>
+          2. <strong>點擊右側原子核</strong>即可在「真實凝聚態」與「透視放大網格」之間切換！
+        </div>
+        <div class="btn-group">
+          <button class="action-btn btn-next" id="btnFillMass" onclick="fillCommonMass()">填入常見質量數</button>
+          <button class="action-btn btn-next" id="btnClearSim" onclick="clearInputs()">清空重設</button>
+        </div>
+      </div>
+
+      <!-- 挑戰遊戲模式題目框 -->
+      <div id="gameBox" class="challenge-box">
+        <div class="challenge-title" id="targetPrompt">挑戰題目：載入中...</div>
+        <div class="btn-group">
+          <button class="action-btn btn-check" id="btnCheck" onclick="checkAnswer()">核對答案</button>
+          <button class="action-btn btn-next" id="btnNext" onclick="nextChallenge()">下一題</button>
+        </div>
+        <div id="feedback"></div>
+      </div>
+    </div>
+
+    <!-- 右側：即時 2D 原子模型 -->
+    <div class="right-panel">
+      <div class="canvas-container" onclick="toggleNucleusZoom()">
+        <canvas id="atomCanvas" width="430" height="430"></canvas>
+        <span class="click-tip" id="zoomTip">🔍 點擊原子核透視</span>
+      </div>
+      
+      <div class="stats-bar">
+        <div class="stat-pill"><span class="dot dot-p">+</span> <span id="lblProton">質子 (p⁺)</span>：<span id="pCount">-</span></div>
+        <div class="stat-pill"><span class="dot dot-n"></span> <span id="lblNeutron">中子 (n⁰)</span>：<span id="nCount">-</span></div>
+        <div class="stat-pill"><span class="dot dot-e">-</span> <span id="lblElectron">電子 (e⁻)</span>：<span id="eCount">-</span></div>
+      </div>
+      <div class="config-bar">
+        <div class="config-text" id="eConfig">電子排佈：-</div>
+        <button class="btn-layout" id="layoutBtn" onclick="event.stopPropagation(); toggleNucleusZoom();">🔍 切換原子核透視</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 雙語字典
+    const i18n = {
+      zh: {
+        settingsHeader: "⚙️ 介面與顯示設定",
+        langLabel: "語言 / Language",
+        hideTitle: "隱藏標題",
+        hideGuide: "隱藏提示與指引",
+        mainTitle: "2D 完整原子符號與原子結構互動工具",
+        subTitle: "可隨時切換「自由模擬模式」觀察粒子關係，或進入「挑戰遊戲模式」測試學習成果！",
+        tabSim: "🔬 自由模擬模式",
+        tabGame: "🎮 挑戰遊戲模式",
+        guideText: "左上角：<strong>質量數 (A)</strong> ＝ 質子數 ＋ 中子數<br/>左下角：<strong>原子序 (Z)</strong> ＝ 質子數（電中性原子中亦等於電子數）",
+        lblMass: "質量數",
+        lblAtomic: "原子序",
+        defaultElementPrompt: "請輸入「化學符號 (H–Ca)」或「原子序 (1–20)」開始模擬",
+        currentElementPrefix: "當前元素：",
+        commonMassPrefix: " — 常見質量數為 ",
+        simDescText: "💡 <strong>模擬與互動：</strong><br/>1. 輸入<strong>化學符號</strong>或<strong>原子序 (Z)</strong> 與<strong>質量數 (A)</strong><br/>2. <strong>點擊右側原子核</strong>即可在「真實凝聚態」與「透視放大網格」之間切換！",
+        btnFillMass: "填入常見質量數",
+        btnClearSim: "清空重設",
+        btnCheck: "核對答案",
+        btnNext: "下一題",
+        zoomTipDefault: "🔍 點擊原子核透視",
+        zoomTipActive: "✓ 已開啟透視網格",
+        btnLayoutDefault: "🔍 切換原子核透視",
+        btnLayoutActive: "🔬 切換為凝聚狀態",
+        lblProton: "質子 (p⁺)",
+        lblNeutron: "中子 (n⁰)",
+        lblElectron: "電子 (e⁻)",
+        eConfigPrefix: "電子排佈：",
+        canvasEmptyTip: "請在左側輸入化學符號或原子序 (Z)",
+        errAminusZ: "錯誤(A<Z)",
+        waitMass: "待輸入質量數",
+        challengePrompt: (name, p, n) => `挑戰題目：請構建「${name}」原子（含 ${p} 粒質子、${n} 粒中子）`,
+        correctFeedback: (name, sym, z, a) => `✓ 答對了！${name} 的化學符號是 ${sym}，原子序 Z=${z}，質量數 A=${a}。`,
+        wrongFeedback: "✗ 答案未完全正確！提示：原子序 (Z) = 質子數；質量數 (A) = 質子數 + 中子數，並請注意化學符號大小寫。"
+      },
+      en: {
+        settingsHeader: "⚙️ Display & Settings",
+        langLabel: "Language",
+        hideTitle: "Hide Title",
+        hideGuide: "Hide Instructions",
+        mainTitle: "2D Atomic Model & Symbol Interactive Tool",
+        subTitle: "Switch between 'Simulation Mode' to explore particles and 'Challenge Mode' to test your knowledge!",
+        tabSim: "🔬 Simulation Mode",
+        tabGame: "🎮 Challenge Mode",
+        guideText: "Top-left: <strong>Mass Number (A)</strong> = Protons + Neutrons<br/>Bottom-left: <strong>Atomic Number (Z)</strong> = Protons (also = Electrons in a neutral atom)",
+        lblMass: "Mass (A)",
+        lblAtomic: "Atomic (Z)",
+        defaultElementPrompt: "Enter Chemical Symbol (H–Ca) or Atomic Number (1–20) to start",
+        currentElementPrefix: "Current Element: ",
+        commonMassPrefix: " — Common Mass Number: ",
+        simDescText: "💡 <strong>Interactive Guide:</strong><br/>1. Enter <strong>Chemical Symbol</strong> or <strong>Atomic Number (Z)</strong> and <strong>Mass Number (A)</strong><br/>2. <strong>Click the nucleus</strong> to toggle between realistic clump and zoomed counting grid!",
+        btnFillMass: "Fill Common Mass",
+        btnClearSim: "Reset All",
+        btnCheck: "Check Answer",
+        btnNext: "Next Challenge",
+        zoomTipDefault: "🔍 Click nucleus to zoom",
+        zoomTipActive: "✓ Grid zoom enabled",
+        btnLayoutDefault: "🔍 Toggle Nucleus Zoom",
+        btnLayoutActive: "🔬 Toggle Clump View",
+        lblProton: "Protons (p⁺)",
+        lblNeutron: "Neutrons (n⁰)",
+        lblElectron: "Electrons (e⁻)",
+        eConfigPrefix: "Electron Config: ",
+        canvasEmptyTip: "Enter Symbol or Atomic Number (Z) on the left",
+        errAminusZ: "Error (A < Z)",
+        waitMass: "Waiting for Mass (A)",
+        challengePrompt: (name, p, n) => `Challenge: Build a '${name}' atom (${p} protons, ${n} neutrons)`,
+        correctFeedback: (name, sym, z, a) => `✓ Correct! ${name} (${sym}) has Atomic Number Z=${z} and Mass Number A=${a}.`,
+        wrongFeedback: "✗ Not quite right! Hint: Atomic Number (Z) = Protons; Mass Number (A) = Protons + Neutrons. Check symbol case."
+      }
+    };
+
+    let currentLang = 'zh';
+
+    const elements = [
+      null,
+      { z: 1, sym: "H", nameZh: "氫 (Hydrogen)", nameEn: "Hydrogen", commonA: 1 },
+      { z: 2, sym: "He", nameZh: "氦 (Helium)", nameEn: "Helium", commonA: 4 },
+      { z: 3, sym: "Li", nameZh: "鋰 (Lithium)", nameEn: "Lithium", commonA: 7 },
+      { z: 4, sym: "Be", nameZh: "鈹 (Beryllium)", nameEn: "Beryllium", commonA: 9 },
+      { z: 5, sym: "B", nameZh: "硼 (Boron)", nameEn: "Boron", commonA: 11 },
+      { z: 6, sym: "C", nameZh: "碳 (Carbon)", nameEn: "Carbon", commonA: 12 },
+      { z: 7, sym: "N", nameZh: "氮 (Nitrogen)", nameEn: "Nitrogen", commonA: 14 },
+      { z: 8, sym: "O", nameZh: "氧 (Oxygen)", nameEn: "Oxygen", commonA: 16 },
+      { z: 9, sym: "F", nameZh: "氟 (Fluorine)", nameEn: "Fluorine", commonA: 19 },
+      { z: 10, sym: "Ne", nameZh: "氖 (Neon)", nameEn: "Neon", commonA: 20 },
+      { z: 11, sym: "Na", nameZh: "鈉 (Sodium)", nameEn: "Sodium", commonA: 23 },
+      { z: 12, sym: "Mg", nameZh: "鎂 (Magnesium)", nameEn: "Magnesium", commonA: 24 },
+      { z: 13, sym: "Al", nameZh: "鋁 (Aluminium)", nameEn: "Aluminium", commonA: 27 },
+      { z: 14, sym: "Si", nameZh: "硅 (Silicon)", nameEn: "Silicon", commonA: 28 },
+      { z: 15, sym: "P", nameZh: "磷 (Phosphorus)", nameEn: "Phosphorus", commonA: 31 },
+      { z: 16, sym: "S", nameZh: "硫 (Sulfur)", nameEn: "Sulfur", commonA: 32 },
+      { z: 17, sym: "Cl", nameZh: "氯 (Chlorine)", nameEn: "Chlorine", commonA: 35 },
+      { z: 18, sym: "Ar", nameZh: "氬 (Argon)", nameEn: "Argon", commonA: 40 },
+      { z: 19, sym: "K", nameZh: "鉀 (Potassium)", nameEn: "Potassium", commonA: 39 },
+      { z: 20, sym: "Ca", nameZh: "鈣 (Calcium)", nameEn: "Calcium", commonA: 40 }
+    ];
+
+    const massInput = document.getElementById('massInput');
+    const atomicInput = document.getElementById('atomicInput');
+    const symbolInput = document.getElementById('symbolInput');
+    const canvas = document.getElementById('atomCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let currentMode = 'sim'; 
+    let currentTarget = null;
+    let isZoomed = false; 
+
+    // 設定面板控制
+    function toggleSettings(e) {
+      e.stopPropagation();
+      document.getElementById('settingsPanel').classList.toggle('open');
+    }
+    document.addEventListener('click', () => {
+      document.getElementById('settingsPanel').classList.remove('open');
+    });
+
+    function toggleTitle(hide) {
+      document.getElementById('headerSection').style.display = hide ? 'none' : 'block';
+    }
+
+    function toggleGuide(hide) {
+      document.getElementById('guideText').style.display = hide ? 'none' : 'block';
+      document.getElementById('simDescText').style.display = hide ? 'none' : 'block';
+    }
+
+    function changeLanguage(lang) {
+      currentLang = lang;
+      const t = i18n[lang];
+
+      document.getElementById('txtSettingsHeader').textContent = t.settingsHeader;
+      document.getElementById('txtLangLabel').textContent = t.langLabel;
+      document.getElementById('txtHideTitle').textContent = t.hideTitle;
+      document.getElementById('txtHideGuide').textContent = t.hideGuide;
+      document.getElementById('mainTitle').textContent = t.mainTitle;
+      document.getElementById('subTitle').textContent = t.subTitle;
+      document.getElementById('tabSim').textContent = t.tabSim;
+      document.getElementById('tabGame').textContent = t.tabGame;
+      document.getElementById('guideText').innerHTML = t.guideText;
+      document.getElementById('lblMass').textContent = t.lblMass;
+      document.getElementById('lblAtomic').textContent = t.lblAtomic;
+      document.getElementById('simDescText').innerHTML = t.simDescText;
+      document.getElementById('btnFillMass').textContent = t.btnFillMass;
+      document.getElementById('btnClearSim').textContent = t.btnClearSim;
+      document.getElementById('btnCheck').textContent = t.btnCheck;
+      document.getElementById('btnNext').textContent = t.btnNext;
+      document.getElementById('lblProton').textContent = t.lblProton;
+      document.getElementById('lblNeutron').textContent = t.lblNeutron;
+      document.getElementById('lblElectron').textContent = t.lblElectron;
+
+      const layoutBtn = document.getElementById('layoutBtn');
+      const zoomTip = document.getElementById('zoomTip');
+      if (isZoomed) {
+        layoutBtn.textContent = t.btnLayoutActive;
+        zoomTip.textContent = t.zoomTipActive;
+      } else {
+        layoutBtn.textContent = t.btnLayoutDefault;
+        zoomTip.textContent = t.zoomTipDefault;
+      }
+
+      if (currentMode === 'game' && currentTarget) {
+        const name = currentLang === 'zh' ? currentTarget.nameZh : currentTarget.nameEn;
+        const n = currentTarget.commonA - currentTarget.z;
+        document.getElementById('targetPrompt').textContent = t.challengePrompt(name, currentTarget.z, n);
+      }
+
+      updateModel();
+    }
+
+    // 輸入聯動
+    atomicInput.addEventListener('input', () => {
+      if (currentMode === 'sim') {
+        const zVal = parseInt(atomicInput.value, 10);
+        if (zVal >= 1 && zVal <= 20) {
+          symbolInput.value = elements[zVal].sym;
+        } else if (!atomicInput.value) {
+          symbolInput.value = '';
+        }
+      }
+      updateModel();
+    });
+
+    symbolInput.addEventListener('input', () => {
+      if (currentMode === 'sim') {
+        const symVal = symbolInput.value.trim();
+        const found = elements.find(el => el && el.sym.toLowerCase() === symVal.toLowerCase());
+        if (found) {
+          atomicInput.value = found.z;
+          symbolInput.value = found.sym;
+        } else if (symVal === '') {
+          atomicInput.value = '';
+        }
+      }
+      updateModel();
+    });
+
+    massInput.addEventListener('input', updateModel);
+
+    function toggleNucleusZoom() {
+      isZoomed = !isZoomed;
+      const layoutBtn = document.getElementById('layoutBtn');
+      const zoomTip = document.getElementById('zoomTip');
+      const t = i18n[currentLang];
+      
+      if (isZoomed) {
+        layoutBtn.textContent = t.btnLayoutActive;
+        layoutBtn.classList.add('active');
+        zoomTip.textContent = t.zoomTipActive;
+        zoomTip.style.color = '#10b981';
+      } else {
+        layoutBtn.textContent = t.btnLayoutDefault;
+        layoutBtn.classList.remove('active');
+        zoomTip.textContent = t.zoomTipDefault;
+        zoomTip.style.color = '#38bdf8';
+      }
+      updateModel();
+    }
+
+    function fillCommonMass() {
+      const zVal = parseInt(atomicInput.value, 10);
+      if (zVal >= 1 && zVal <= 20) {
+        massInput.value = elements[zVal].commonA;
+        updateModel();
+      }
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById('tabSim').classList.toggle('active', mode === 'sim');
+      document.getElementById('tabGame').classList.toggle('active', mode === 'game');
+      document.getElementById('simBox').style.display = mode === 'sim' ? 'block' : 'none';
+      document.getElementById('gameBox').style.display = mode === 'game' ? 'block' : 'none';
+
+      clearInputs();
+      if (mode === 'game') {
+        nextChallenge();
+      }
+    }
+
+    function clearInputs() {
+      massInput.value = '';
+      atomicInput.value = '';
+      symbolInput.value = '';
+      isZoomed = false;
+      const t = i18n[currentLang];
+      document.getElementById('layoutBtn').classList.remove('active');
+      document.getElementById('layoutBtn').textContent = t.btnLayoutDefault;
+      document.getElementById('zoomTip').textContent = t.zoomTipDefault;
+      document.getElementById('zoomTip').style.color = '#38bdf8';
+      document.getElementById('feedback').textContent = '';
+      updateModel();
+    }
+
+    function getShellDistribution(electrons) {
+      const capacities = [2, 8, 8, 2];
+      const shells = [];
+      let rem = electrons;
+      for (let cap of capacities) {
+        if (rem <= 0) break;
+        let count = Math.min(rem, cap);
+        shells.push(count);
+        rem -= count;
+      }
+      if (rem > 0) shells.push(rem);
+      return shells;
+    }
+
+    function getPairedElectronAngles(eCount, shellIndex) {
+      const angles = [];
+      const pairOffset = [0.13, 0.095, 0.075, 0.06][shellIndex] || 0.07;
+
+      if (shellIndex === 0) {
+        if (eCount === 1) angles.push(-Math.PI / 2);
+        else if (eCount >= 2) {
+          angles.push(-Math.PI / 2 - pairOffset);
+          angles.push(-Math.PI / 2 + pairOffset);
+        }
+        return angles;
+      }
+
+      const baseAngles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+      for (let pos = 0; pos < 4; pos++) {
+        const hasFirst = eCount > pos;
+        const hasSecond = eCount > (pos + 4);
+        if (hasFirst && hasSecond) {
+          angles.push(baseAngles[pos] - pairOffset);
+          angles.push(baseAngles[pos] + pairOffset);
+        } else if (hasFirst) {
+          angles.push(baseAngles[pos]);
+        }
+      }
+      return angles;
+    }
+
+    function updateModel() {
+      const t = i18n[currentLang];
+      const hasMassInput = massInput.value.trim() !== '';
+      let A = parseInt(massInput.value, 10);
+      let Z = parseInt(atomicInput.value, 10) || 0;
+      let sym = symbolInput.value.trim();
+
+      if (Z === 0 && sym.length > 0) {
+        const found = elements.find(el => el && el.sym.toLowerCase() === sym.toLowerCase());
+        if (found) Z = found.z;
+      }
+
+      const validZ = (Z >= 1 && Z <= 20);
+      const protons = validZ ? Z : 0;
+      const electrons = protons;
+
+      let neutrons = null;
+      let massError = false;
+      if (validZ && hasMassInput && !isNaN(A)) {
+        if (A >= protons) {
+          neutrons = Math.min(A - protons, 40);
+        } else {
+          massError = true;
+        }
+      }
+
+      if (currentMode === 'sim') {
+        const elBadge = document.getElementById('simElementName');
+        if (validZ) {
+          const elInfo = elements[protons];
+          const elName = currentLang === 'zh' ? elInfo.nameZh : elInfo.nameEn;
+          elBadge.textContent = `${t.currentElementPrefix}${elName}${t.commonMassPrefix}${elInfo.commonA}`;
+        } else {
+          elBadge.textContent = t.defaultElementPrompt;
+        }
+      }
+
+      document.getElementById('pCount').textContent = validZ ? protons : '-';
+      document.getElementById('eCount').textContent = validZ ? electrons : '-';
+      document.getElementById('nCount').textContent = (neutrons !== null) ? neutrons : (massError ? t.errAminusZ : t.waitMass);
+
+      const shells = getShellDistribution(electrons);
+      document.getElementById('eConfig').textContent =
+        shells.length > 0 ? `${t.eConfigPrefix}${shells.join(', ')}` : `${t.eConfigPrefix}-`;
+
+      drawAtom(protons, neutrons, shells);
+    }
+
+    function drawNucleonSphere(x, y, radius, type, showPlusSymbol = true) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+
+      const grad = ctx.createRadialGradient(x - radius * 0.3, y - radius * 0.3, radius * 0.1, x, y, radius);
+      if (type === 'P') {
+        grad.addColorStop(0, '#fca5a5');
+        grad.addColorStop(0.4, '#ef4444');
+        grad.addColorStop(1, '#991b1b');
+      } else {
+        grad.addColorStop(0, '#f1f5f9');
+        grad.addColorStop(0.4, '#94a3b8');
+        grad.addColorStop(1, '#475569');
+      }
+
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      if (type === 'P' && showPlusSymbol && radius >= 5.5) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${Math.round(radius * 1.3)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('+', x, y + 0.4);
+      }
+    }
+
+    function getDeterministicClumpCoordinates(protonsCount, neutronsCount, rBall) {
+      const coords = [];
+      const total = protonsCount + neutronsCount;
+      if (total === 0) return coords;
+
+      const types = [];
+      let pLeft = protonsCount, nLeft = neutronsCount;
+      while (pLeft > 0 || nLeft > 0) {
+        if (pLeft > 0) { types.push('P'); pLeft--; }
+        if (nLeft > 0) { types.push('N'); nLeft--; }
+      }
+
+      const goldenAngle = 137.5 * (Math.PI / 180);
+      const scale = rBall * 1.62;
+
+      for (let i = 0; i < total; i++) {
+        const theta = i * goldenAngle;
+        const radius = scale * Math.sqrt(i + 0.5);
+        coords.push({
+          x: radius * Math.cos(theta),
+          y: radius * Math.sin(theta) - 3,
+          type: types[i]
+        });
+      }
+      return coords;
+    }
+
+    function drawAtom(protons, neutrons, shells) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+
+      // 1. concentric 電子軌道及成對電子
+      const shellRadii = [94, 128, 164, 198];
+      shells.forEach((eCount, idx) => {
+        const r = shellRadii[idx] || 198;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.38)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        const angles = getPairedElectronAngles(eCount, idx);
+        angles.forEach(angle => {
+          const ex = cx + r * Math.cos(angle);
+          const ey = cy + r * Math.sin(angle);
+
+          ctx.beginPath();
+          ctx.arc(ex, ey, 6, 0, Math.PI * 2);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fill();
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('−', ex, ey + 0.5);
+        });
+      });
+
+      if (protons === 0) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '15px "Segoe UI", "Microsoft JhengHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(i18n[currentLang].canvasEmptyTip, cx, cy);
+        return;
+      }
+
+      // 2. 原子核外圍虛線圈
+      const nRadius = isZoomed ? 84 : 58;
+      ctx.beginPath();
+      ctx.arc(cx, cy, nRadius, 0, Math.PI * 2);
+      ctx.fillStyle = isZoomed ? 'rgba(15, 23, 42, 0.85)' : 'rgba(30, 41, 59, 0.72)';
+      ctx.fill();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = isZoomed ? '#10b981' : 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = isZoomed ? 2 : 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const nCount = neutrons !== null ? neutrons : 0;
+      const totalNucleons = protons + nCount;
+
+      if (!isZoomed) {
+        // 凝聚態（純粒子簇，完全不遮擋）
+        let rBall = 8.8;
+        if (totalNucleons > 12) rBall = 7.5;
+        if (totalNucleons > 24) rBall = 6.4;
+
+        const particles = getDeterministicClumpCoordinates(protons, nCount, rBall);
+        particles.forEach(p => {
+          drawNucleonSphere(cx + p.x, cy + p.y, rBall, p.type, false);
+        });
+
+      } else {
+        // 透視展開態（左右分區網格）
+        let rBall = 9.0;
+        if (totalNucleons > 12) rBall = 8.0;
+        if (totalNucleons > 24) rBall = 6.8;
+
+        const drawGridCluster = (count, centerX, centerY, type) => {
+          if (count === 0) return;
+          const cols = count <= 4 ? 2 : (count <= 9 ? 3 : 4);
+          const rows = Math.ceil(count / cols);
+          const spacing = rBall * 2.18;
+          const startX = centerX - ((cols - 1) * spacing) / 2;
+          const startY = centerY - ((rows - 1) * spacing) / 2;
+
+          for (let i = 0; i < count; i++) {
+            const row = Math.floor(i / cols);
+            const col = i % cols;
+            const itemsInRow = (row === rows - 1 && count % cols !== 0) ? (count % cols) : cols;
+            const rowStartX = centerX - ((itemsInRow - 1) * spacing) / 2;
+            const bx = rowStartX + col * spacing;
+            const by = startY + row * spacing;
+            
+            drawNucleonSphere(bx, by, rBall, type, true);
+          }
+        };
+
+        if (neutrons === null || nCount === 0) {
+          drawGridCluster(protons, cx, cy - 4, 'P');
+        } else {
+          drawGridCluster(protons, cx - 36, cy - 4, 'P');
+          drawGridCluster(nCount, cx + 36, cy - 4, 'N');
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - nRadius + 12);
+          ctx.lineTo(cx, cy + nRadius - 16);
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.4)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+
+    function nextChallenge() {
+      const idx = Math.floor(Math.random() * 20) + 1;
+      currentTarget = elements[idx];
+      const n = currentTarget.commonA - currentTarget.z;
+      const name = currentLang === 'zh' ? currentTarget.nameZh : currentTarget.nameEn;
+      document.getElementById('targetPrompt').textContent = i18n[currentLang].challengePrompt(name, currentTarget.z, n);
+      clearInputs();
+    }
+
+    function checkAnswer() {
+      if (!currentTarget) return;
+      const A = parseInt(massInput.value, 10);
+      const Z = parseInt(atomicInput.value, 10);
+      const sym = symbolInput.value.trim();
+      const fb = document.getElementById('feedback');
+      const t = i18n[currentLang];
+      const name = currentLang === 'zh' ? currentTarget.nameZh : currentTarget.nameEn;
+
+      if (A === currentTarget.commonA && Z === currentTarget.z && sym === currentTarget.sym) {
+        fb.style.color = '#16a34a';
+        fb.textContent = t.correctFeedback(name, currentTarget.sym, Z, A);
+      } else {
+        fb.style.color = '#dc2626';
+        fb.textContent = t.wrongFeedback;
+      }
+    }
+
+    updateModel();
+  </script>
+</body>
+</html>
